@@ -1,0 +1,266 @@
+index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bakersfield Plumbing Connect</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f5f8;color:#172033}
+header{background:#142b49;color:white;padding:22px}
+header h1{margin:0;font-size:22px}
+header p{margin:6px 0 0;color:#cbd5e1}
+main{max-width:1100px;margin:25px auto;padding:0 16px}
+.panel{background:white;border-radius:12px;padding:20px;margin-bottom:18px;box-shadow:0 2px 8px #0000000d}
+input,select,textarea,button{font:inherit;padding:11px;border:1px solid #ccd3dc;border-radius:7px;width:100%;margin:5px 0}
+button{background:#1764a5;color:white;border:0;cursor:pointer;font-weight:bold}
+button:hover{background:#104d82}
+button.secondary{background:#64748b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat{background:#edf4fb;padding:17px;border-radius:9px}
+.stat strong{display:block;font-size:27px;margin-top:7px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}
+.tabs button{width:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:11px;border-bottom:1px solid #e5e7eb;font-size:14px}
+.tablewrap{overflow-x:auto}
+.small{font-size:13px;color:#64748b}
+.hidden{display:none}
+#message{margin:10px 0;color:#b42318}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bakersfield Plumbing Connect</h1>
+  <p>Private Lead Management Dashboard</p>
+</header>
+
+<main>
+  <section class="panel" id="loginPanel">
+    <h2>Administrator Login</h2>
+    <p class="small">Sign in with the administrator account you created in Supabase.</p>
+    <input id="email" type="email" placeholder="Administrator email">
+    <input id="password" type="password" placeholder="Password">
+    <button onclick="login()">Sign In</button>
+    <div id="message"></div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <h2>Dashboard</h2>
+        <button class="secondary" style="width:auto" onclick="logout()">Sign Out</button>
+      </div>
+      <div class="grid">
+        <div class="stat">Total Leads<strong id="totalLeads">0</strong></div>
+        <div class="stat">New Leads<strong id="newLeads">0</strong></div>
+        <div class="stat">Booked Jobs<strong id="bookedJobs">0</strong></div>
+        <div class="stat">Completed Jobs<strong id="completedJobs">0</strong></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="tabs">
+        <button onclick="showTab('leads')">Leads</button>
+        <button onclick="showTab('contractors')">Contractors</button>
+        <button onclick="showTab('jobs')">Jobs</button>
+      </div>
+
+      <section id="leadsTab">
+        <h2>Customer Leads</h2>
+        <form id="leadForm">
+          <div class="grid">
+            <input id="customerName" placeholder="Customer name" required>
+            <input id="phone" placeholder="Phone number" required>
+            <input id="leadEmail" type="email" placeholder="Email">
+            <input id="zip" placeholder="ZIP code" required>
+            <select id="service" required>
+              <option value="">Select plumbing service</option>
+              <option>Drain cleaning</option>
+              <option>Leak repair</option>
+              <option>Water heater</option>
+              <option>Sewer repair</option>
+              <option>Repiping</option>
+              <option>Toilet repair</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <textarea id="description" placeholder="Describe the plumbing problem"></textarea>
+          <button type="submit">Add Customer Lead</button>
+        </form>
+        <h3>Lead Records</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Customer</th><th>Phone</th><th>ZIP</th><th>Service</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody id="leadRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="contractorsTab" class="hidden">
+        <h2>Contractor Directory</h2>
+        <form id="contractorForm">
+          <input id="company" placeholder="Company name" required>
+          <input id="contact" placeholder="Contact name">
+          <input id="contractorPhone" placeholder="Phone">
+          <input id="contractorEmail" type="email" placeholder="Email">
+          <input id="serviceArea" placeholder="Service area">
+          <input id="license" placeholder="California contractor license number">
+          <button type="submit">Add Contractor</button>
+        </form>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Company</th><th>Contact</th><th>Phone</th><th>Service Area</th><th>Verified</th></tr></thead>
+            <tbody id="contractorRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="jobsTab" class="hidden">
+        <h2>Job Tracking</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Lead ID</th><th>Contractor ID</th><th>Estimate</th><th>Final Amount</th><th>Status</th></tr></thead>
+            <tbody id="jobRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <p class="small">Private administrator dashboard. Customer data must only be accessed by authorized users.</p>
+  </section>
+</main>
+
+<script>
+const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_ANON_KEY = "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+function message(text){
+  document.getElementById("message").textContent = text;
+}
+
+async function login(){
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+  message("Signing in...");
+  const {error} = await db.auth.signInWithPassword({email,password});
+  if(error){message(error.message);return;}
+  message("");
+  await checkSession();
+}
+
+async function logout(){
+  await db.auth.signOut();
+  location.reload();
+}
+
+async function checkSession(){
+  const {data:{session}} = await db.auth.getSession();
+  document.getElementById("loginPanel").classList.toggle("hidden",!!session);
+  document.getElementById("dashboard").classList.toggle("hidden",!session);
+  if(session) await refresh();
+}
+
+function showTab(name){
+  ["leads","contractors","jobs"].forEach(tab=>{
+    document.getElementById(tab+"Tab").classList.toggle("hidden",tab!==name);
+  });
+}
+
+async function refresh(){
+  await Promise.all([loadLeads(),loadContractors(),loadJobs()]);
+}
+
+async function loadLeads(){
+  const {data,error} = await db.from("leads").select("*").order("created_at",{ascending:false});
+  if(error){alert("Could not load leads: "+error.message);return;}
+  document.getElementById("totalLeads").textContent=data.length;
+  document.getElementById("newLeads").textContent=data.filter(x=>x.status==="new").length;
+  document.getElementById("leadRows").innerHTML=data.map(x=>`
+    <tr>
+      <td>${escapeHTML(x.customer_name)}</td>
+      <td>${escapeHTML(x.phone)}</td>
+      <td>${escapeHTML(x.zip_code)}</td>
+      <td>${escapeHTML(x.service_type)}</td>
+      <td><select onchange="updateLead('${x.id}',this.value)">
+        ${["new","contacted","booked","completed","lost"].map(s=>`<option value="${s}" ${x.status===s?"selected":""}>${s}</option>`).join("")}
+      </select></td>
+      <td>${new Date(x.created_at).toLocaleDateString()}</td>
+    </tr>`).join("");
+}
+
+async function updateLead(id,status){
+  const {error}=await db.from("leads").update({status}).eq("id",id);
+  if(error){alert(error.message);return;}
+  await refresh();
+}
+
+document.getElementById("leadForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const lead={
+    customer_name:document.getElementById("customerName").value.trim(),
+    phone:document.getElementById("phone").value.trim(),
+    email:document.getElementById("leadEmail").value.trim()||null,
+    zip_code:document.getElementById("zip").value.trim(),
+    service_type:document.getElementById("service").value,
+    description:document.getElementById("description").value.trim()
+  };
+  const {error}=await db.from("leads").insert(lead);
+  if(error){alert("Could not save lead: "+error.message);return;}
+  e.target.reset();
+  await refresh();
+  alert("Lead saved.");
+});
+
+async function loadContractors(){
+  const {data,error}=await db.from("contractors").select("*").order("created_at",{ascending:false});
+  if(error){alert("Could not load contractors: "+error.message);return;}
+  document.getElementById("contractorRows").innerHTML=data.map(x=>`
+    <tr><td>${escapeHTML(x.company_name)}</td><td>${escapeHTML(x.contact_name||"")}</td>
+    <td>${escapeHTML(x.phone||"")}</td><td>${escapeHTML(x.service_area||"")}</td>
+    <td>${x.verified?"Yes":"Not verified"}</td></tr>`).join("");
+}
+
+document.getElementById("contractorForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const contractor={
+    company_name:document.getElementById("company").value.trim(),
+    contact_name:document.getElementById("contact").value.trim(),
+    phone:document.getElementById("contractorPhone").value.trim(),
+    email:document.getElementById("contractorEmail").value.trim(),
+    service_area:document.getElementById("serviceArea").value.trim(),
+    license_number:document.getElementById("license").value.trim()
+  };
+  const {error}=await db.from("contractors").insert(contractor);
+  if(error){alert("Could not save contractor: "+error.message);return;}
+  e.target.reset();
+  await loadContractors();
+  alert("Contractor saved. License verification is still required.");
+});
+
+async function loadJobs(){
+  const {data,error}=await db.from("jobs").select("*").order("created_at",{ascending:false});
+  if(error){alert("Could not load jobs: "+error.message);return;}
+  document.getElementById("bookedJobs").textContent=data.filter(x=>x.job_status==="pending"||x.job_status==="booked").length;
+  document.getElementById("completedJobs").textContent=data.filter(x=>x.job_status==="completed").length;
+  document.getElementById("jobRows").innerHTML=data.map(x=>`
+    <tr><td>${escapeHTML(x.lead_id||"")}</td>
+    <td>${escapeHTML(x.contractor_id||"")}</td>
+    <td>${x.estimated_amount??""}</td><td>${x.final_amount??""}</td>
+    <td>${escapeHTML(x.job_status||"")}</td></tr>`).join("");
+}
+
+function escapeHTML(value){
+  return String(value??"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+db.auth.onAuthStateChange(()=>setTimeout(checkSession,0));
+checkSession();
+</script>
+</body>
+</html>
