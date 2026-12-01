@@ -44,6 +44,13 @@ th,td{text-align:left;padding:11px;border-bottom:1px solid #e5e7eb;font-size:14p
     <input id="email" type="email" placeholder="Administrator email">
     <input id="password" type="password" placeholder="Password">
     <button onclick="login()">Sign In</button>
+<p><a href="#" onclick="forgotPassword(); return false;">Forgot password?</a></p>
+
+<div id="resetPanel" class="hidden">
+  <h3>Set a new password</h3>
+  <input id="newPassword" type="password" placeholder="New password">
+  <button onclick="saveNewPassword()">Save new password</button>
+</div>
     <div id="message"></div>
   </section>
 
@@ -141,7 +148,44 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 function message(text){
   document.getElementById("message").textContent = text;
 }
+async function forgotPassword(){
+  const email = document.getElementById("email").value.trim();
 
+  if (!email) {
+    message("Enter your administrator email first.");
+    return;
+  }
+
+  message("Requesting password recovery...");
+  const { error } = await db.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin
+  });
+
+  message(error
+    ? error.message
+    : "If recovery email can be sent, check your inbox and spam folder.");
+}
+
+async function saveNewPassword(){
+  const password = document.getElementById("newPassword").value;
+
+  if (password.length < 8) {
+    message("Use a password with at least 8 characters.");
+    return;
+  }
+
+  const { error } = await db.auth.updateUser({ password });
+
+  if (error) {
+    message(error.message);
+    return;
+  }
+
+  message("Password updated. You can now sign in.");
+  document.getElementById("resetPanel").classList.add("hidden");
+  document.getElementById("newPassword").value = "";
+  await db.auth.signOut();
+}
 async function login(){
   const email = document.getElementById("email").value;
   const password = document.getElementById("password").value;
@@ -259,7 +303,17 @@ function escapeHTML(value){
   })[c]);
 }
 
-db.auth.onAuthStateChange(()=>setTimeout(checkSession,0));
+db.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    document.getElementById("loginPanel").classList.remove("hidden");
+    document.getElementById("dashboard").classList.add("hidden");
+    document.getElementById("resetPanel").classList.remove("hidden");
+    message("Enter your new password.");
+    return;
+  }
+
+  setTimeout(checkSession, 0);
+});
 checkSession();
 </script>
 </body>
