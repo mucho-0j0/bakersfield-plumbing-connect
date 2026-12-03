@@ -324,15 +324,55 @@ document.getElementById("contractorForm").addEventListener("submit",async e=>{
 });
 
 async function loadJobs(){
-  const {data,error}=await db.from("jobs").select("*").order("created_at",{ascending:false});
-  if(error){alert("Could not load jobs: "+error.message);return;}
-  document.getElementById("bookedJobs").textContent=data.filter(x=>x.job_status==="pending"||x.job_status==="booked").length;
-  document.getElementById("completedJobs").textContent=data.filter(x=>x.job_status==="completed").length;
-  document.getElementById("jobRows").innerHTML=data.map(x=>`
-    <tr><td>${escapeHTML(x.lead_id||"")}</td>
-    <td>${escapeHTML(x.contractor_id||"")}</td>
-    <td>${x.estimated_amount??""}</td><td>${x.final_amount??""}</td>
-    <td>${escapeHTML(x.job_status||"")}</td></tr>`).join("");
+  const {data:jobs,error} = await db
+    .from("jobs")
+    .select("*")
+    .order("created_at",{ascending:false});
+
+  if(error){
+    alert("Could not load jobs: "+error.message);
+    return;
+  }
+
+  const {data:leads,error:leadError} = await db
+    .from("leads")
+    .select("id,customer_name");
+
+  if(leadError){
+    alert("Could not load leads: "+leadError.message);
+    return;
+  }
+
+  const {data:contractors,error:contractorError} = await db
+    .from("contractors")
+    .select("id,company_name");
+
+  if(contractorError){
+    alert("Could not load contractors: "+contractorError.message);
+    return;
+  }
+
+  const leadNames = {};
+  leads.forEach(x => leadNames[x.id] = x.customer_name);
+
+  const contractorNames = {};
+  contractors.forEach(x => contractorNames[x.id] = x.company_name);
+
+  document.getElementById("bookedJobs").textContent =
+    jobs.filter(x => ["pending","booked"].includes(x.job_status)).length;
+
+  document.getElementById("completedJobs").textContent =
+    jobs.filter(x => x.job_status === "completed").length;
+
+  document.getElementById("jobRows").innerHTML = jobs.map(x => `
+    <tr>
+      <td>${escapeHTML(leadNames[x.lead_id] || "Unknown customer")}</td>
+      <td>${escapeHTML(contractorNames[x.contractor_id] || "Unknown contractor")}</td>
+      <td>${x.estimated_amount == null ? "" : "$" + Number(x.estimated_amount).toFixed(2)}</td>
+      <td>${x.final_amount == null ? "" : "$" + Number(x.final_amount).toFixed(2)}</td>
+      <td>${escapeHTML(x.job_status || "")}</td>
+    </tr>
+  `).join("");
 }
 async function loadJobOptions(){
   const leadSelect = document.getElementById("jobLead");
