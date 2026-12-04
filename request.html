@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request a Job | Superior Plumbing Systems & Rooter Inc</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f5f5f5; margin: 0; padding: 16px; color: #222; }
+  .box { max-width: 520px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 8px; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  p.intro { margin: 0 0 20px; color: #555; }
+  label { display: block; font-weight: bold; margin: 14px 0 4px; }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; }
+  textarea { min-height: 90px; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; font-size: 14px; color: #444; }
+  .consent input { width: auto; margin-top: 3px; }
+  button { width: 100%; margin-top: 20px; padding: 14px; font-size: 18px; background: #111; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+  button:disabled { background: #777; }
+  #msg { margin-top: 16px; font-weight: bold; }
+  .ok { color: #0a7a2f; } .bad { color: #b00020; }
+  .hp { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Request a Job</h1>
+  <p class="intro">Tell us what's going on and we'll contact you.</p>
+  <form id="leadForm" novalidate>
+    <label for="name">Name</label>
+    <input id="name" autocomplete="name">
+
+    <label for="phone">Phone *</label>
+    <input id="phone" type="tel" autocomplete="tel" required>
+
+    <label for="email">Email (optional)</label>
+    <input id="email" type="email" autocomplete="email">
+
+    <label for="address">Address (optional)</label>
+    <input id="address" autocomplete="street-address">
+
+    <label for="zip">ZIP code *</label>
+    <input id="zip" inputmode="numeric" maxlength="10" autocomplete="postal-code" required>
+
+    <label for="property">Type of property</label>
+    <select id="property">
+      <option value="">Select one</option>
+      <option>Home</option>
+      <option>Restaurant / Business</option>
+      <option>Rental property</option>
+    </select>
+
+    <label for="service">What do you need?</label>
+    <select id="service">
+      <option>Drain or sewer clearing</option>
+      <option>Hydro jetting</option>
+      <option>Leak repair</option>
+      <option>Water heater</option>
+      <option>Other</option>
+    </select>
+
+    <label for="desc">What is going on?</label>
+    <textarea id="desc" maxlength="2000"></textarea>
+
+    <label for="best">Best time to reach you</label>
+    <input id="best" placeholder="Example: weekdays after 3 pm">
+
+    <div class="hp"><label>Leave blank <input id="website" tabindex="-1" autocomplete="off"></label></div>
+
+    <div class="consent">
+      <input type="checkbox" id="sms">
+      <label for="sms" style="font-weight:normal;margin:0">I agree to receive text messages from Superior Plumbing about my service request. Msg &amp; data rates may apply. Reply STOP to opt out. Consent is not required to get service.</label>
+    </div>
+
+    <button id="sendBtn" type="submit">SEND</button>
+    <div id="msg"></div>
+  </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://vkfakkahypjkvfoibmrz.supabase.co/";
+const SUPABASE_ANON_KEY = "sb_publishable_1nfIpHhFn50kzbwXThWMiA_SZiIoNLM";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const form = document.getElementById("leadForm");
+const msg = document.getElementById("msg");
+const btn = document.getElementById("sendBtn");
+const val = id => document.getElementById(id).value.trim();
+const orNull = s => (s === "" ? null : s);
+
+function show(text, ok) {
+  msg.textContent = text;
+  msg.className = ok ? "ok" : "bad";
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  show("", true);
+
+  // Spam trap: real people never fill this hidden box
+  if (val("website") !== "") { show("Thank you! We will contact you soon.", true); form.reset(); return; }
+
+  const phone = val("phone");
+  const zip = val("zip");
+  if (phone.replace(/\D/g, "").length < 10) { show("Please enter a phone number with area code.", false); return; }
+  if (zip.length < 5) { show("Please enter your ZIP code.", false); return; }
+
+  const consent = document.getElementById("sms").checked;
+  const row = {
+    customer_name: orNull(val("name")),
+    phone: phone,
+    email: orNull(val("email")),
+    address: orNull(val("address")),
+    zip_code: zip,
+    property_type: orNull(val("property")),
+    service_type: val("service"),
+    description: orNull(val("desc")),
+    best_time: orNull(val("best")),
+    sms_consent: consent,
+    sms_consent_at: consent ? new Date().toISOString() : null,
+    source: "website form",
+    status: "new"
+  };
+
+  btn.disabled = true;
+  btn.textContent = "Sending...";
+  const { error } = await db.from("leads").insert(row);
+  btn.disabled = false;
+  btn.textContent = "SEND";
+
+  if (error) {
+    show("Sorry, something went wrong. Please call us instead.", false);
+    console.error(error);
+  } else {
+    show("Thank you! We will contact you soon.", true);
+    form.reset();
+  }
+});
+</script>
+</body>
+</html>
